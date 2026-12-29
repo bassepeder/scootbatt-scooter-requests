@@ -23,6 +23,6 @@ Have the same scooter as somebody else? Add a comment or a 👍 to their issue. 
 
 ## What is public
 
-Everything in an issue can be read by everybody. The app takes out the Bluetooth address and the serial number of your scooter, and shows you the whole report before you send it. Please don't add account names, passwords or codes.
+Everything in an issue can be read by everybody. The app takes out the Bluetooth address of your scooter and anything that looks like a serial number, and shows you the whole report before you send it. Please don't add account names, passwords or codes.
 
 The app's own [privacy policy](https://github.com/bassepeder/scootbatt-privacy/blob/main/PRIVACY.md) has the rest.
