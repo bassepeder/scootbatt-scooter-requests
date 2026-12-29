@@ -7,7 +7,7 @@
 It takes about three minutes, and it's the best way, since the app collects the technical part for you:
 
 1. Open Scootbatt, go to the list of nearby scooters and open **Can't find it?**
-2. Tap **Yours isn't supported? Help add it**.
+2. Tap **Still don't see it?** and then **Mine isn't here, help add it**. In versions before 1.5.0 it's one button: **Yours isn't supported? Help add it**.
 3. Follow the steps next to your scooter. Scootbatt only listens to it and sends no commands.
 4. Look through what it found, and send it here as an issue.
 

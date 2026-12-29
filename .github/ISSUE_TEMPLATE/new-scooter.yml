@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        It's easier from the app, which fills in the technical part: list of scooters → **Can't find it?** → **Yours isn't supported? Help add it**.
+        It's easier from the app, which fills in the technical part: list of scooters → **Can't find it?** → **Still don't see it?** → **Mine isn't here, help add it**.
         Everybody can read this, so please leave out serial numbers, account names and codes.
   - type: input
     id: brand
