@@ -1,0 +1,32 @@
+name: Add my scooter
+description: For a scooter or unicycle that Scootbatt doesn't support yet
+labels: ["new scooter"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        It's easier from the app, which fills in the technical part: list of scooters → **Can't find it?** → **Yours isn't supported? Help add it**.
+        Everybody can read this, so please leave out serial numbers, account names and codes.
+  - type: input
+    id: brand
+    attributes:
+      label: Brand
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: As exactly as you can. It's often written on the frame or in the manual.
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: The maker's app
+      description: Its name in Google Play, if there is one.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: What it can do, what its display shows, or a link to the maker's page.
