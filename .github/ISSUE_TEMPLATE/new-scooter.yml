@@ -1,6 +1,5 @@
 name: Add my scooter
 description: For a scooter or unicycle that Scootbatt doesn't support yet
-labels: ["new scooter"]
 body:
   - type: markdown
     attributes:
