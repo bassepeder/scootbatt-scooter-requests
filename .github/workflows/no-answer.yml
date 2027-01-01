@@ -1,0 +1,120 @@
+name: Close requests without an answer
+
+# Sometimes I can only go on once the rider has told me more. A request that waits for that longer than three weeks is closed.
+# An answer from its author opens it again, and takes the label off, so that it's clear whose turn it is.
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  issues:
+    types: [edited]
+  issue_comment:
+    types: [created]
+  # To try it: one issue, and how many days count as too long.
+  workflow_dispatch:
+    inputs:
+      number:
+        description: Number of the issue, or empty for all of them
+        required: false
+      days:
+        description: Days without an answer
+        required: false
+        default: "21"
+
+permissions:
+  issues: write
+
+# One after the other, so that an answer can't arrive while its request is being closed.
+concurrency:
+  group: no-answer
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        # What people write is never looked at here, only who wrote something and when.
+        run: |
+          import json, os, subprocess
+          from datetime import datetime, timedelta, timezone
+
+          LABEL = "waiting for reply"
+          ROBOT = "github-actions[bot]"
+          REPO = os.environ["GH_REPO"]
+          ANSWER = """I asked for a bit more about this scooter, and haven't heard back for a while. So this was closed automatically, to keep the list clear.
+
+          It isn't too late: answer here whenever you can, and this opens again by itself."""
+
+
+          def gh(*args):
+              return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
+
+
+          def pages(path):
+              return [entry for page in json.loads(gh("api", "--paginate", "--slurp", path)) for entry in page]
+
+
+          def time(text):
+              return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+          def is_waiting(issue):
+              return any(label["name"] == LABEL for label in issue["labels"])
+
+
+          def days_without_answer(issue):
+              """Since I last asked, or None if the author has written something after that."""
+              author = issue["user"]["id"]
+              events = pages("repos/%s/issues/%d/timeline?per_page=100" % (REPO, issue["number"]))
+              comments = [e for e in events if e["event"] == "commented" and e.get("user")]
+              asked = [time(e["created_at"]) for e in events if e["event"] == "labeled" and e["label"]["name"] == LABEL]
+              # Something new from me starts the time again, such as a version to try.
+              asked += [time(e["created_at"]) for e in comments if e["user"]["id"] != author and e["author_association"] in ("OWNER", "MEMBER", "COLLABORATOR")]
+              if any(time(e["created_at"]) > max(asked) for e in comments if e["user"]["id"] == author):
+                  return None
+              return (datetime.now(timezone.utc) - max(asked)) / timedelta(days=1)
+
+
+          def answered(issue):
+              number = str(issue["number"])
+              gh("issue", "edit", number, "--remove-label", LABEL)
+              # One that I closed myself stays closed.
+              if issue["state"] == "closed" and (issue.get("closed_by") or {}).get("login") == ROBOT:
+                  gh("issue", "reopen", number)
+                  return "opened again"
+              return "answered"
+
+
+          def look_at(issue, limit):
+              if issue["state"] != "open" or not is_waiting(issue):
+                  return "left alone"
+              days = days_without_answer(issue)
+              if days is None:
+                  return answered(issue)
+              if days < limit:
+                  return "waiting for %d days" % days
+              gh("issue", "close", str(issue["number"]), "--reason", "not planned", "--comment", ANSWER)
+              return "closed"
+
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as file:
+              event = json.load(file)
+
+          if "issue" in event:
+              issue = json.loads(gh("api", "repos/%s/issues/%d" % (REPO, event["issue"]["number"])))
+              by_author = event["sender"]["id"] == issue["user"]["id"]
+              results = {issue["number"]: answered(issue) if by_author and is_waiting(issue) else "left alone"}
+          else:
+              inputs = event.get("inputs") or {}
+              limit = float(inputs.get("days") or 21)
+              if inputs.get("number"):
+                  issues = [json.loads(gh("api", "repos/%s/issues/%d" % (REPO, int(inputs["number"]))))]
+              else:
+                  issues = pages("repos/%s/issues?state=open&labels=%s&per_page=100" % (REPO, LABEL.replace(" ", "%20")))
+              results = {issue["number"]: look_at(issue, limit) for issue in issues if "pull_request" not in issue}
+
+          for number, result in results.items():
+              print("#%d: %s" % (number, result))
