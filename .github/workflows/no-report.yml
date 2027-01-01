@@ -1,0 +1,76 @@
+name: Close posts without a scooter
+
+# This page is only for adding scooters. What has neither a report from the app nor the form's answers gets a friendly pointer to the right place and is closed.
+# It opens again by itself once its author adds a report.
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created]
+  # To check one by hand. Mine are left alone otherwise.
+  workflow_dispatch:
+    inputs:
+      number:
+        description: Number of the issue
+        required: true
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        # What people write is only ever read from the event's file, and never becomes part of a command or an answer.
+        run: |
+          import json, os, re, subprocess
+
+          LABEL = "no report"
+          ANSWER = """Thanks for writing! This page is only for adding scooters that Scootbatt doesn't support yet, and I can't see here which scooter it's about. So this was closed automatically.
+
+          **Is your scooter missing?** Send it from the app, which collects what I need: list of scooters → **Can't find it?** → **Still don't see it?** → **Mine isn't here, help add it**. Without the app, you can [fill in this form](https://github.com/%s/issues/new?template=new-scooter.yml).
+
+          **Something doesn't work, or you have an idea?** In the app, go to **Settings → About → Report a bug or suggest something**.
+
+          Did the report get lost on the way? Paste it here as a comment, and this opens again by itself.""" % os.environ["GH_REPO"]
+
+
+          def is_about_a_scooter(text):
+              """A report from the app, also when only a part of it arrived or it ended up in the title, the form, or a picture or file, which I look at myself."""
+              in_form = re.search(r"^### Brand\s*$", text, re.M) and re.search(r"^### Model\s*$", text, re.M)
+              in_report = re.search(r"### The (scooter|unicycle)|### Bluetooth|\| *Brand *\||(Sent from|Collected by) Scootbatt \d|^ *maker's data ", text, re.M)
+              return bool(in_form or in_report or "/user-attachments/" in text)
+
+
+          def gh(*args):
+              return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
+
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as file:
+              event = json.load(file)
+          by_hand = os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+          issue = json.loads(gh("api", "repos/%s/issues/%d" % (os.environ["GH_REPO"], int(event["inputs"]["number"])))) if by_hand else event["issue"]
+          number = str(issue["number"])
+          text = issue["title"] + "\n" + (issue["body"] or "")
+          closed_here = issue["state"] == "closed" and any(label["name"] == LABEL for label in issue["labels"])
+          comment = event.get("comment")
+
+          if comment:
+              reopen = closed_here and comment["user"]["id"] == issue["user"]["id"] and is_about_a_scooter(comment["body"] or "")
+          else:
+              reopen = closed_here and is_about_a_scooter(text)
+          is_mine = issue["author_association"] in ("OWNER", "MEMBER", "COLLABORATOR")
+          close = (by_hand or event.get("action") == "opened" and not comment and not is_mine) and issue["state"] == "open" and not is_about_a_scooter(text)
+
+          if reopen:
+              gh("issue", "edit", number, "--remove-label", LABEL)
+              gh("issue", "reopen", number)
+          elif close:
+              gh("issue", "edit", number, "--add-label", LABEL)
+              gh("issue", "close", number, "--reason", "not planned", "--comment", ANSWER)
+          print("#%s: %s" % (number, "opened again" if reopen else "closed" if close else "left alone"))

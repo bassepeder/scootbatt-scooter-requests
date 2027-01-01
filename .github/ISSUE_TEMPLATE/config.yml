@@ -1,1 +1,6 @@
+# The app opens a page of its own with the report filled in, which needs blank issues.
 blank_issues_enabled: true
+contact_links:
+  - name: Something doesn't work, or I have an idea
+    url: https://github.com/bassepeder/scootbatt-feedback/issues/new/choose
+    about: "This page is only for adding scooters. It's easiest in the app: Settings → About → Report a bug or suggest something."
